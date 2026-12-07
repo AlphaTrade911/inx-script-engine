@@ -1,0 +1,17 @@
+//@version=5
+strategy("EMA cross", overlay=true)
+fast = ta.ema(close, input.int(9, "Fast"))
+slow = ta.ema(close, 21)
+plot(fast, "Fast", color=color.blue)
+plot(slow, "Slow", color=color.orange, linewidth=2)
+hline(2650, "Level")
+buy = ta.crossover(fast, slow)
+sell = ta.crossunder(fast, slow)
+plotshape(buy, "Buy", shape.triangleup, location.belowbar, color.green, text="B")
+plotshape(sell, "Sell", shape.triangledown, location.abovebar, color.red)
+bgcolor(buy ? color.new(color.green, 80) : na)
+if buy
+    strategy.entry("L", strategy.long)
+    strategy.exit("LX", "L", stop=close*0.99, limit=close*1.02)
+if sell
+    strategy.entry("S", strategy.short)

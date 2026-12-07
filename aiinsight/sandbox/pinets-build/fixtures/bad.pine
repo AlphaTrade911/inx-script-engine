@@ -1,0 +1,5 @@
+//@version=5
+indicator("bad")
+x = request.security("BINANCE:ETHUSDT", "D", close)
+y = request.seed("a", "b", close)
+plot(x)

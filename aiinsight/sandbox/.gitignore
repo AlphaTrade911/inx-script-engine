@@ -1,0 +1,4 @@
+node_modules/
+pinets-build/node_modules/
+pinets-build/srcx/
+pinets-build/dist/

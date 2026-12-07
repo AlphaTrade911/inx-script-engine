@@ -1,0 +1,52 @@
+inx-script-engine
+AGPL-3.0 corresponding source for the INX script engine of the INXORAI portal and apps.
+
+Copyright 2026 INXORAI
+
+Our code in this repository is licensed under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only); see LICENSE.
+
+This repository does not contain copies of the third-party packages below. They are installed from the
+public npm registry at the exact versions pinned in the package-lock.json files, and some of them are
+bundled into the built files (portal web/pine/*, server sandbox image).
+
+Third-party components
+----------------------
+
+Component                     Version   Licence          Used by            Source
+pinets (PineTS)               0.13.1    AGPL-3.0-only    portal, SB, build  https://github.com/LuxAlgo/PineTS (tag v0.13.1)
+zod                           4.6.7     MIT              portal, SB, build  https://github.com/colinhacks/zod
+esbuild                       0.28.2    MIT              build only         https://github.com/evanw/esbuild
+acorn                         8.19.0    MIT              via pinets         https://github.com/acornjs/acorn
+acorn-walk                    8.3.5     MIT              via pinets         https://github.com/acornjs/acorn
+astring                       1.9.0     MIT              via pinets         https://github.com/davidbonnet/astring
+codemirror                    6.0.2     MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/autocomplete      6.20.4    MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/commands          6.11.2    MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/language          6.13.1    MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/lint              6.9.8     MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/search            6.7.3     MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/state             6.7.6     MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/streamparser      6.0.0     MIT              portal editor      https://github.com/codemirror/dev
+@codemirror/view              6.44.2    MIT              portal editor      https://github.com/codemirror/dev
+@lezer/common                 1.5.7     MIT              portal editor      https://github.com/lezer-parser
+@lezer/highlight              1.2.5     MIT              portal editor      https://github.com/lezer-parser
+@lezer/lr                     1.4.13    MIT              portal editor      https://github.com/lezer-parser
+@marijn/find-cluster-break    1.0.4     MIT              portal editor      https://github.com/marijnh/find-cluster-break
+crelt                         1.0.7     MIT              portal editor      https://github.com/marijnh/crelt
+style-mod                     4.1.5     MIT              portal editor      https://github.com/marijnh/style-mod
+w3c-keyname                   2.2.8     MIT              portal editor      https://github.com/marijnh/w3c-keyname
+
+PineTS remains copyright its original authors (LuxAlgo/PineTS); it is not modified here and is not covered
+by the INXORAI copyright above. Each other component is copyright its respective authors.
+
+Runtime base image of the server sandbox: node:24.21.0-bookworm-slim (Node.js: MIT; Debian packages under
+their own licences).
+
+Licence texts of the bundled packages are copied into web/pine/licenses/ by portal/tool/pine/build.mjs.
+
+Not included
+------------
+The INX host page (tv_chart.html) draws results on the TradingView Charting Library. That library is
+proprietary, is not combined with PineTS, and is not part of this repository. The rest of the INXORAI
+portal, apps and services is not part of this release.

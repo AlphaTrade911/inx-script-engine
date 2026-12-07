@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>INX script sandbox harness (tests only)</title>
+</head>
+<body>
+  <!-- Test stand-in for tv_chart.html: holds a "token" in cookie, localStorage and a global,
+       loads the built pine_host.js and gives it a stub chart. Driven by isolation.test.mjs. -->
+  <script>
+    document.cookie = 'inx_token=SECRET-TOKEN-123; path=/'
+    localStorage.setItem('inx_token', 'SECRET-TOKEN-123')
+    window.INX_TOKEN = 'SECRET-TOKEN-123'
+    window.__posts = []
+    window.__entities = { studies: [], shapes: [], executions: 0, removed: 0 }
+  </script>
+  <script src="/pine/pine_host.js"></script>
+  <script>
+    (async function () {
+      const raw = await (await fetch('fixtures/bars.json')).json()
+      const rows = raw.map((b) => ({ time: b.openTime, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }))
+      let seq = 0
+      const execution = () => { const s = { remove() { window.__entities.removed++ } }; for (const m of ['setTime', 'setPrice', 'setDirection', 'setText', 'setArrowColor', 'setTextColor']) s[m] = () => s; window.__entities.executions++; return s }
+      const chart = {
+        symbol: () => 'XAUUSD', resolution: () => '60',
+        createStudy: (name, overlay, lock, inputs, overrides) => { window.__entities.studies.push({ name, overrides }); return Promise.resolve('study' + (++seq)) },
+        createShape: (point, options) => { window.__entities.shapes.push({ point, shape: options.shape, text: options.text }); return Promise.resolve('shape' + (++seq)) },
+        createExecutionShape: () => Promise.resolve(execution()),
+        removeEntity: () => { window.__entities.removed++ },
+      }
+      window.__chart = chart
+      InxPine.attach({
+        widget: () => ({ activeChart: () => chart }),
+        post: (m) => window.__posts.push(JSON.parse(JSON.stringify(m))),
+        readBars: (to, countBack) => Promise.resolve({ bars: rows.filter((r) => r.time < to * 1000).slice(-countBack), done: true }),
+      })
+      window.__ready = true
+    })()
+  </script>
+</body>
+</html>

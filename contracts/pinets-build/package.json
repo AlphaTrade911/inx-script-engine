@@ -1,0 +1,10 @@
+{
+  "name": "inxorai-pinets-build",
+  "private": true,
+  "type": "module",
+  "description": "Server sandbox (SB) only: builds the PineTS parser (pineToJS + AST) from the pinned PineTS version for the Pine whitelist check.",
+  "scripts": { "build": "node build.mjs", "check": "node whitelist.mjs fixtures/ma_cross.pine fixtures/bad.pine" },
+  "dependencies": { "pinets": "0.13.1", "zod": "4.6.7" },
+  "devDependencies": { "esbuild": "0.28.2" },
+  "license": "AGPL-3.0-only"
+}

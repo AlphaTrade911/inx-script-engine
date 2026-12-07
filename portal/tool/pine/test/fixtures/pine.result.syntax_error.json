@@ -1,0 +1,21 @@
+{
+  "type": "pine.result",
+  "protocol": 1,
+  "nonce": "6c0e2f9a-1b2c-4d3e-8f4a-5b6c7d8e9f01",
+  "ok": false,
+  "plots": [],
+  "shapes": [],
+  "signals": [],
+  "errors": [
+    {
+      "code": "syntax",
+      "message": "Unexpected token RPAREN ')' at 3:14",
+      "line": 3,
+      "column": 14
+    }
+  ],
+  "stats": {
+    "ms": 3,
+    "bars": 240
+  }
+}

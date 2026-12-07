@@ -1,0 +1,19 @@
+{
+  "name": "inxorai-pine-sandbox",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "description": "INX script sandbox (SB): compile and trial-run Pine scripts with PineTS, no network, no secrets",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "dependencies": {
+    "pinets": "0.13.1",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "build": "cd pinets-build && npm ci --ignore-scripts && npm run build",
+    "start": "node server.mjs",
+    "test": "node --test test/escape.test.mjs"
+  }
+}
