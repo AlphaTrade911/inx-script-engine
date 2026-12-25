@@ -166,7 +166,7 @@ test('memory blowup is capped by the heap limit', async () => {
         '    array.push(a, str.repeat("x", 100000) + str.tostring(i))', 'plot(array.size(a))'));
     blocked(r);
     // Heap cap first on a full core; at 0.5 CPU (container) the 10 s wall clock may win: both stop it.
-    if (r.errors[0].code === 'runtime') assert.match(r.errors[0].message, /memory limit exceeded/);
+    if (r.errors[0].code === 'runtime') assert.equal(r.errors[0].message, 'memory limit exceeded');
     else assert.equal(r.errors[0].code, 'timeout');
     blocked(await run(pine('a = array.new_float(200000000, 1.0)', 'plot(array.size(a))')), 'runtime');
 });

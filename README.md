@@ -17,9 +17,9 @@ publishes our code that is combined with PineTS. No other INXORAI code is part o
 
 | Directory | Origin | Version |
 |---|---|---|
-| `portal/tool/pine/` | portal repository, `tool/pine/` | branch `INXORAI`, commit `2a69f2a9d032c604fff01471f81a05d9721132c2` (last change to this directory: `ce4a4673`) |
+| `portal/tool/pine/` | portal repository, `tool/pine/` | branch `INXORAI`, commit `9fe6695e0a002db0dba8c50c00417d41ad1278eb` (last change to this directory: `4a2f3a85`) |
 | `portal/web/pine/editor.html` | portal repository, `web/pine/editor.html` (hand-written page that loads the built `editor.js`) | same commit (last change to this file: `3ed4f3ac`) |
-| `aiinsight/sandbox/` | aiinsight repository, `sandbox/` | branch `INXORAI`, commit `00c36bdf8dd4a51b461ac9e3fd5e607678402831` (last change to this directory: `30306b1`) |
+| `aiinsight/sandbox/` | aiinsight repository, `sandbox/` | branch `INXORAI`, commit `7316e6eca7b159b2c9441567e9b8ee7333bdf035` (last change to this directory: `be86f5b`) |
 | `contracts/pinets-build/` | shared contract kit: PineTS AST build for the SB whitelist | snapshot 2026-12-08 (identical to `aiinsight/sandbox/pinets-build/`) |
 | `docs/pine-bridge.md` | message protocol between chart, sandbox iframe, Worker, editor and app (Chinese) | frozen 2026-12-08 |
 

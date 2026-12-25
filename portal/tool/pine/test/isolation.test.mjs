@@ -147,7 +147,7 @@ test('sandbox isolation and bridge in a real browser', { skip: !browser && 'no C
     assert.deepEqual(r1.plots.map((p) => p.title), ['Fast', 'Slow'])
     assert.ok(r1.signals.length >= 3 && r1.shapes >= 3)
     const drawn = await page('window.__entities')
-    assert.ok(drawn.studies.some((s) => s.name === 'INX Script'))
+    assert.ok(drawn.studies.some((s) => s.name === 'INX'))
     assert.ok(drawn.shapes.some((s) => s.shape === 'arrow_up'))
 
     // The sandbox page: opaque origin, every probe fails.

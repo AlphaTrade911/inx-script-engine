@@ -12,7 +12,7 @@
 //   receive()       messages whose type starts with "pine." → InxPine.receive(message)
 //
 // App ⇄ page messages (JSON over the existing KlinePost channel):
-//   app → page  {type:'pine.run', runId, code, inputs?, maxBars?, timeoutMs?}
+//   app → page  {type:'pine.run', runId, code, inputs?, maxBars?, timeoutMs?, labels?{long,short,exit}}
 //               {type:'pine.clear'} {type:'pine.undo'}
 //   page → app  {type:'pine.state', runId, state:'loading'|'running'}
 //               {type:'pine.result', runId, ok, errors[], plots[{title,color,pane,shown}], shapes, signals[], stats}
@@ -25,7 +25,8 @@ import { LIMITS, PROTOCOL, PineReady, PineResult, failure } from './protocol.js'
 const SLOTS = 8
 const READY_MS = 5000
 const PALETTE = ['#2962FF', '#FF9800', '#AB47BC', '#26A69A', '#EF5350', '#7E57C2', '#FFCA28', '#8D6E63']
-const STUDY = { overlay: 'INX Script', separate: 'INX Script Pane' }
+// Shown in the chart legend: no words, so no language (the Chinese UI must not show English).
+const STUDY = { overlay: 'INX', separate: 'INX · 2' }
 const PLOT_TYPE = { line: 0, histogram: 1, cross: 3, area: 4, columns: 5, circles: 6, stepline: 9 }
 const MAX_MARKERS = 500, MAX_EXECUTIONS = 200
 
@@ -36,6 +37,8 @@ export const AppRun = z.object({
   inputs: z.record(short, z.union([z.number().finite(), z.boolean(), short])).optional(),
   maxBars: z.number().int().min(50).max(LIMITS.bars).default(LIMITS.bars),
   timeoutMs: z.number().int().min(1000).max(10000).default(10000),
+  // Marker texts in the UI language (default L / S / X).
+  labels: z.object({ long: z.string().max(8), short: z.string().max(8), exit: z.string().max(8) }).partial().optional(),
   k: z.string().optional(),
 }).strip()
 
@@ -213,7 +216,8 @@ async function start(message) {
   let loaded
   try { loaded = await readBars(run.maxBars) } catch (e) { loaded = null }
   if (!loaded || !loaded.bars.length) { post(appFailure(run.runId, 'engine_unavailable', 'no chart bars')); return }
-  const job = { runId: run.runId, code: run.code, inputs: run.inputs, timeoutMs: run.timeoutMs, bars: loaded.bars, key: loaded.key }
+  const job = { runId: run.runId, code: run.code, inputs: run.inputs, timeoutMs: run.timeoutMs, bars: loaded.bars, key: loaded.key,
+    labels: Object.assign({ long: 'L', short: 'S', exit: 'X' }, run.labels || {}) }
   ensureFrame()
   if (!state.ready) { state.queue = job; return }
   dispatch(job)
@@ -223,7 +227,7 @@ function dispatch(job) {
   const nonce = uuid()
   const message = { type: 'pine.run', protocol: PROTOCOL, nonce, code: job.code, bars: job.bars, timeoutMs: job.timeoutMs }
   if (job.inputs && Object.keys(job.inputs).length) message.inputs = job.inputs
-  state.run = { runId: job.runId, nonce, bars: job.bars, key: job.key,
+  state.run = { runId: job.runId, nonce, bars: job.bars, key: job.key, labels: job.labels,
     timer: setTimeout(() => {
       // The sandbox missed its own timeout: drop the frame entirely.
       if (!state.run || state.run.nonce !== nonce) return
@@ -256,8 +260,8 @@ function onResult(run, result) {
   if (!result.ok) { post(summarize(run.runId, result, new Set())); return }
   if (run.key && run.key !== chartKey()) return // chart moved on while running; chartChanged already told the app
   if (state.shown) state.previous = state.shown
-  const shown = render(result, run.bars)
-  state.shown = { runId: run.runId, result, bars: run.bars, key: run.key, shown }
+  const shown = render(result, run.bars, run.labels)
+  state.shown = { runId: run.runId, result, bars: run.bars, key: run.key, labels: run.labels, shown }
   post(summarize(run.runId, result, shown))
 }
 
@@ -278,7 +282,8 @@ function keep(generation, id) {
   state.entities.push(id)
 }
 
-function render(result, bars) {
+function render(result, bars, labels) {
+  labels = labels || { long: 'L', short: 'S', exit: 'X' }
   clearLayers()
   const c = chart()
   const shown = new Set()
@@ -314,12 +319,12 @@ function render(result, bars) {
   }
   // Strategy signals: entry / exit execution arrows; an open signal also gets a reference line.
   for (const s of result.signals.slice(-MAX_EXECUTIONS)) {
-    execution(c, generation, s.entryTime, s.entryPrice, s.side === 'long' ? 'buy' : 'sell', s.side === 'long' ? 'L' : 'S')
-    if (s.exitTime != null && s.exitPrice != null) execution(c, generation, s.exitTime, s.exitPrice, s.side === 'long' ? 'sell' : 'buy', 'X')
+    execution(c, generation, s.entryTime, s.entryPrice, s.side === 'long' ? 'buy' : 'sell', s.side === 'long' ? labels.long : labels.short)
+    if (s.exitTime != null && s.exitPrice != null) execution(c, generation, s.exitTime, s.exitPrice, s.side === 'long' ? 'sell' : 'buy', labels.exit)
     else {
       Promise.resolve(c.createShape({ time: Math.floor(s.entryTime / 1000), price: s.entryPrice }, {
         shape: 'horizontal_line', lock: true, disableSelection: true, disableSave: true, disableUndo: true, showInObjectsTree: false,
-        text: s.side === 'long' ? 'L' : 'S',
+        text: s.side === 'long' ? labels.long : labels.short,
         overrides: { linecolor: '#D99114', linestyle: 2, linewidth: 1, showLabel: true, textcolor: '#D99114', horzLabelsAlign: 'left', fontsize: 11 },
       })).then((id) => keep(generation, id), () => { /* drawing API unavailable */ })
     }
@@ -344,7 +349,7 @@ function indicator(PineJS, name, pane) {
   const plots = [], styles = {}, defaults = {}
   for (let i = 0; i < SLOTS; i++) {
     plots.push({ id: 'plot_' + i, type: 'line' })
-    styles['plot_' + i] = { title: 'Line ' + (i + 1), histogramBase: 0 }
+    styles['plot_' + i] = { title: '#' + (i + 1), histogramBase: 0 }
     defaults['plot_' + i] = { linestyle: 0, linewidth: 1, plottype: 0, trackPrice: false, transparency: 0, visible: true, color: PALETTE[i] }
   }
   return {
@@ -408,7 +413,7 @@ const InxPine = {
         const back = state.previous
         state.previous = null
         if (back && back.key === chartKey()) {
-          const shown = render(back.result, back.bars)
+          const shown = render(back.result, back.bars, back.labels)
           state.shown = Object.assign({}, back, { shown })
           post({ type: 'pine.undone', runId: back.runId })
         } else {

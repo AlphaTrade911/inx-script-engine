@@ -40,7 +40,7 @@ async function slot(req, fn) {
 // worker, addon or WASI permission. `__proto__` access throws.
 export const CHILD_FLAGS = Object.freeze([
     '--permission', `--allow-fs-read=${HERE}`,
-    `--max-old-space-size=${RUNNER.heapMb}`, '--max-semi-space-size=16',
+    `--max-old-space-size=${RUNNER.heapMb}`, '--max-semi-space-size=8',
     '--disable-proto=throw', '--no-experimental-websocket',
 ]);
 
@@ -61,20 +61,25 @@ export function runChild(req, { timeoutMs } = {}) {
         child.stdout.on('data', (d) => { stdout += d; if (stdout.length > RUNNER.outputBytes) kill('output'); });
         child.stderr.on('data', (d) => { if (stderr.length < 16384) stderr += d; });
         child.stdin.on('error', () => {});
+        // A spawn failure (e.g. EAGAIN under pids_limit) must not become an uncaught 'error' that kills the server.
+        child.on('error', () => { if (!reason) reason = 'spawn'; });
         child.on('close', (code, signal) => {
             clearTimeout(timer);
             const ms = Date.now() - started;
             if (reason === 'timeout') return resolve(failure(req, 'timeout', `script exceeded ${limit} ms`, ms));
             if (reason === 'output') return resolve(failure(req, 'too_large', 'script output exceeded the size limit', ms));
-            if (/heap out of memory|Allocation failed|Array buffer allocation failed/i.test(stderr) || signal === 'SIGABRT' || code === 134) {
-                // pine-bridge has no memory code; reported as a runtime error with this fixed message.
-                return resolve(failure(req, 'runtime', `memory limit exceeded (${RUNNER.heapMb} MB)`, ms));
+            // Memory overflow is code=runtime, message "memory limit exceeded". A SIGKILL we did not send
+            // is the kernel / gVisor OOM killer acting on the job.
+            if (/heap out of memory|Allocation failed|Array buffer allocation failed/i.test(stderr)
+                || signal === 'SIGABRT' || signal === 'SIGKILL' || code === 134 || code === 137) {
+                return resolve(failure(req, 'runtime', 'memory limit exceeded', ms));
             }
             const line = stdout.split('\n').find((l) => l.startsWith('{'));
             try {
                 return resolve(PineResult.parse(JSON.parse(line)));
             } catch {
-                return resolve(failure(req, 'engine_unavailable', code === 0 ? 'malformed result' : `runner exited with ${signal || code}`, ms));
+                // Whatever the script did to its runner is the script's failure, never "SB unavailable".
+                return resolve(failure(req, 'runtime', `the sandbox ended the run without a result (${signal || code || reason})`, ms));
             }
         });
         child.stdin.end(JSON.stringify(req));
@@ -107,7 +112,13 @@ export function handle(socket) {
             return reply(socket, failure(null, 'invalid_input', `invalid request (${where})`));
         }
         if (req.type === 'pine.ping') return reply(socket, { type: 'pine.ready', protocol: 1, engine: { name: 'pinets', version: PINETS } });
-        reply(socket, await slot(req, () => runChild(req)));
+        let result;
+        try {
+            result = await slot(req, () => runChild(req));
+        } catch {
+            result = failure(req, 'runtime', 'the sandbox ended the run without a result');
+        }
+        if (!socket.destroyed) reply(socket, result);
     });
 }
 
@@ -122,6 +133,9 @@ export function listen(target = SOCKET) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    // One bad job or client must never take the socket server down (callers would get an empty reply).
+    process.on('uncaughtException', (err) => process.stderr.write(`uncaught: ${err?.message ?? err}\n`));
+    process.on('unhandledRejection', (err) => process.stderr.write(`unhandled: ${err?.message ?? err}\n`));
     const server = await listen();
     process.stdout.write(`pine sandbox listening on ${SOCKET} (pinets ${PINETS})\n`);
     const stop = () => server.close(() => process.exit(0));

@@ -16,7 +16,9 @@ export const RUNNER = Object.freeze({
     outputBytes: 8 * 1024 * 1024,    // child stdout; above this the child is killed (too_large)
     logBytes: 16 * 1024,             // console text kept for diagnostics, never returned to callers
     timeoutMs: 10_000,               // compile + trial run
-    heapMb: 256,
+    // 0.5 CPU / 512 MB container: server + one child (heap + semi-spaces + code) + gVisor sentry accounting
+    // must stay under the cgroup limit so that the job's own cap fires first.
+    heapMb: 192,
 });
 
 // The shared deny list (pinets-build/whitelist.mjs: calls to request.*, ticker.*, alert, alertcondition, log.*, any
